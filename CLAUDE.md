@@ -75,7 +75,7 @@ Main orchestration script that ties everything together. Supports CLI arguments 
 - **Language Auto-Discovery**: Scans `arc42-template/` for language directories matching `/^[A-Z]{2,}(-[A-Z]{2,})?$/` (e.g. `EN`, `UKR`, `ZH-TW`)
 - **Golden Master Validation**: `validateGoldenMaster()` reports errors (unbalanced `ifdef`/`endif`, help blocks without or outside their `ifdef`, a sidebar (`****`) that is never closed, `ifdef::arc42help[]` without `:arc42help:` being set, missing images, incomplete `version.properties`, a `revdate-iso` that is not `YYYY-MM`) and warnings (chapter set or help-block count differs from EN, a chapter file that no document includes, an image that no document references, no `revdate-iso`); `////` comment blocks are skipped; errors fail `createFromGoldenMaster()` unless `failOnLintErrors` is false; in GitHub Actions (`GITHUB_ACTIONS=true`) every problem is also printed as annotation (`githubAnnotation()`) and a Markdown report (`lintReport()`) is appended to `GITHUB_STEP_SUMMARY`
 - **Feature Flag Removal**: `removeFeatures()` drops everything between `ifdef::arc42help[]` and its `endif::arc42help[]` (the two directive lines stay as empty lines), as Asciidoctor does for an unset attribute; a `[role="arc42help"]` block outside a conditional is removed by regex
-- **Template Generation**: Creates one template variant per language and style (15 languages × 2 styles = 30 for arc42)
+- **Template Generation**: Creates one template variant per language and style (16 languages × 2 styles = 32 for arc42)
 
 #### `lib/Discovery.groovy`
 - **Template Scanning**: Discovers all generated templates in `build/src_gen/`
@@ -112,7 +112,7 @@ Checks of the converted output and the ZIPs, run by `check-output.groovy` (`make
   - `goldenMaster`: Path to arc42-template submodule
 
 ### Supported Languages
-**Auto-discovered**: AZ, CZ, DE, EN, ES, FR, HU, IT, NL, PT, RU, TR, UKR, ZH, ZH-TW (15 languages)
+**Auto-discovered**: AZ, CZ, DE, EN, ES, FR, HU, IT, NL, PT, RU, TR, UKR, VI, ZH, ZH-TW (16 languages)
 
 The system automatically discovers all language directories in `arc42-template/` that match the pattern `/^[A-Z]{2,}(-[A-Z]{2,})?$/`: a language code, optionally with a region such as `ZH-TW`. No hardcoding required.
 
