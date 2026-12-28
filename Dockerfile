@@ -1,7 +1,7 @@
 # ============================================================================
 # Stage 1: Builder - Contains all build tools and dependencies
 # ============================================================================
-FROM alpine:3.20 AS builder
+FROM alpine:3.25 AS builder
 
 # Install build dependencies
 # - openjdk21-jre-headless: Minimal Java runtime (no GUI, no JDK tools)
@@ -86,7 +86,7 @@ RUN groovy ./init-groovy-deps.groovy 2>&1 && \
 # ============================================================================
 # Stage 2: Runtime - Minimal image with only what's needed to run builds
 # ============================================================================
-FROM alpine:3.20
+FROM alpine:3.25
 
 # Install only runtime dependencies (no wget/unzip needed; pandoc is copied
 # from the builder stage below instead of being installed from apk)
