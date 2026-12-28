@@ -185,7 +185,7 @@ The Docker image is optimized for size and build speed:
 
 * **Multi-stage build**: Separates build-time and runtime dependencies
 * **Cached dependencies**: Groovy Grape cache pre-populated during image build
-* **Minimal runtime**: Alpine Linux 3.20 with only essential tools
+* **Minimal runtime**: Alpine Linux 3.25 with only essential tools
 * **Pinned converter**: Pandoc 3.7.0.2 from the official GitHub release (static binary, SHA-256 verified)
 * **Image size**: not re-measured since the pandoc change (the static pandoc binary is about 160 MB on amd64)
 
