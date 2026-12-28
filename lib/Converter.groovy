@@ -3,16 +3,16 @@
 @Grab('org.asciidoctor:asciidoctorj:2.5.10')
 @Grab('org.asciidoctor:asciidoctorj-diagram:2.2.14')
 @Grab('org.asciidoctor:asciidoctorj-pdf:2.3.27')
-@Grab('org.codehaus.gpars:gpars:1.2.1')
 
 import org.asciidoctor.Asciidoctor
 import org.asciidoctor.Options
 import org.asciidoctor.Attributes
 import org.asciidoctor.SafeMode
-import groovyx.gpars.GParsPool
 import org.asciidoctor.log.LogHandler
 import org.asciidoctor.log.LogRecord
 import org.asciidoctor.log.Severity
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
 /**
  * Converter.groovy - Format conversion using AsciidoctorJ and Pandoc
@@ -59,6 +59,14 @@ class Converter {
      */
     Long sourceDateEpoch = null
 
+    /**
+     * DocBook directories (relative to the project root) this converter has rendered, each with the lock
+     * that guards its rendering: all Pandoc formats of a template read the same DocBook files, which are
+     * rendered once (renderOnce). cleanOutputs() forgets the directories it deletes.
+     */
+    private final Map<String, Object> docbookLocks = new ConcurrentHashMap<>()
+    private final Set<String> renderedDocbooks = ConcurrentHashMap.newKeySet()
+
     Converter(config, projectRoot = new File('.')) {
         this.config = config
         this.projectRoot = projectRoot
@@ -89,9 +97,10 @@ class Converter {
             // Create output directory
             new File(projectRoot, outputDir).mkdirs()
 
-            // Copy images if needed for this format
-            if (config.formats[format]?.imageFolder) {
-                copyImages(template, outputDir, format)
+            // Copy images if needed for this format; the DocBook directory gets them with its rendering,
+            // since other formats may already be reading them
+            if (config.formats[format]?.imageFolder && format != 'docbook') {
+                copyImages(template, outputDir)
             }
 
             // Convert based on format
@@ -103,7 +112,7 @@ class Converter {
             } else if (format == 'asciidoc') {
                 result = copyAsciidoc(template, outputDir)
             } else if (format == 'docbook') {
-                result = convertToDocBook(template, outputDir, false)
+                result = prepareDocBook(template, outputDir)
             } else if (isMultiPage(format)) {
                 result = convertViaPandocMP(template, format, outputDir)
             } else {
@@ -213,6 +222,40 @@ class Converter {
     }
 
     /**
+     * Run the rendering of a DocBook directory unless this converter has already done it. Formats of the
+     * same template that run in parallel wait for the first one; after a failure the next one tries again.
+     */
+    private void renderOnce(String docbookRelDir, Closure render) {
+        synchronized (docbookLocks.computeIfAbsent(docbookRelDir) { new Object() }) {
+            if (docbookRelDir in renderedDocbooks) return
+            render()
+            renderedDocbooks << docbookRelDir
+        }
+    }
+
+    /**
+     * The single-document DocBook file of a template with its images next to it, rendered once: the input
+     * of all Pandoc formats and, unchanged, the docbook download.
+     *
+     * @return path of the DocBook file
+     */
+    String prepareDocBook(Map template, String docbookRelDir) {
+        renderOnce(docbookRelDir) {
+            copyImages(template, docbookRelDir)
+            convertToDocBook(template, docbookRelDir, false)
+        }
+        return new File(new File(projectRoot, docbookRelDir).canonicalFile, projectName + '.xml').absolutePath
+    }
+
+    /** The DocBook files of the chapters with the images next to them, rendered once for all multi-page formats */
+    void prepareDocBookMP(Map template, String docbookMPRelDir) {
+        renderOnce(docbookMPRelDir) {
+            copyImages(template, docbookMPRelDir)
+            convertToDocBookMP(template, docbookMPRelDir)
+        }
+    }
+
+    /**
      * Convert via DocBook intermediate format using Pandoc
      */
     String convertViaPandoc(Map template, String format, String outputDir) {
@@ -221,24 +264,7 @@ class Converter {
         // Derive docbook intermediate dir from outputDir (same base, 'docbook' format segment)
         def docbookRelDir = outputDir.replaceFirst("/${format}/", "/docbook/")
         def docbookDir = new File(projectRoot, docbookRelDir).canonicalFile.absolutePath
-        new File(docbookDir).mkdirs()
-        def docbookFile = convertToDocBook(template, docbookRelDir, false)
-
-        // Copy images to DocBook directory so Pandoc can find them
-        if (template.hasImages) {
-            def sourceImagesDir = new File(template.imagesDir)
-            def targetImagesDir = new File(docbookDir, 'images')
-            targetImagesDir.mkdirs()
-            
-            sourceImagesDir.eachFileRecurse { file ->
-                if (file.isFile()) {
-                    def relativePath = file.absolutePath - sourceImagesDir.absolutePath
-                    def targetFile = new File(targetImagesDir, relativePath)
-                    targetFile.parentFile.mkdirs()
-                    targetFile.bytes = file.bytes
-                }
-            }
-        }
+        prepareDocBook(template, docbookRelDir)
 
         // Determine output file extension and Pandoc target format
         def formatConfig = getPandocConfig(format)
@@ -378,7 +404,7 @@ class Converter {
     /**
      * Copy images to output directory
      */
-    void copyImages(Map template, String outputDir, String format) {
+    void copyImages(Map template, String outputDir) {
         if (!template.hasImages) return
 
         def sourceImagesDir = new File(template.imagesDir)
@@ -439,6 +465,7 @@ class Converter {
         }
         int deleted = 0
         dirs.each { relativeDir ->
+            renderedDocbooks.remove(relativeDir)
             def dir = new File(projectRoot, relativeDir)
             if (dir.exists()) {
                 dir.deleteDir()
@@ -531,17 +558,7 @@ class Converter {
     String convertViaPandocMP(Map template, String format, String outputDir) {
         def docbookMPRelDir = outputDir.replaceFirst("/${format}/", "/docbookMP/")
         def docbookMPDir = new File(projectRoot, docbookMPRelDir).canonicalFile
-        docbookMPDir.mkdirs()
-        convertToDocBookMP(template, docbookMPRelDir)
-
-        if (template.hasImages) {
-            def src = new File(template.imagesDir)
-            def tgt = new File(docbookMPDir, 'images')
-            tgt.mkdirs()
-            src.eachFileRecurse { f ->
-                if (f.isFile()) { def t = new File(tgt, f.absolutePath - src.absolutePath); t.parentFile.mkdirs(); t.bytes = f.bytes }
-            }
-        }
+        prepareDocBookMP(template, docbookMPRelDir)
 
         def formatConfig = getPandocConfig(format)
         def outputFileDir = new File(projectRoot, outputDir).canonicalFile
@@ -630,40 +647,31 @@ class Converter {
 
         def startTime = System.currentTimeMillis()
 
-        if (parallel) {
-            // Use GPars for parallel execution
-            GParsPool.withPool(Runtime.runtime.availableProcessors()) {
-                templates.eachParallel { template ->
-                    formats.each { format ->
-                        def result = convertTemplate(template, format)
-                        synchronized(this) {
-                            completed++
-                            if (result) {
-                                println "[${completed}/${totalConversions}] ✓ ${template.language}/${template.style} → ${format}"
-                            } else {
-                                failed++
-                                println "[${completed}/${totalConversions}] ✗ ${template.language}/${template.style} → ${format}"
-                            }
-                        }
-                    }
-                }
+        def convertOne = { Map template, String format ->
+            def result = convertTemplate(template, format)
+            synchronized (this) {
+                completed++
+                if (!result) failed++
+                println "[${completed}/${totalConversions}] ${result ? '✓' : '✗'} ${template.language}/${template.style} → ${format}"
             }
         }
 
-        if (!parallel) {
-            // Sequential execution
-            templates.each { template ->
-                formats.each { format ->
-                    def result = convertTemplate(template, format)
-                    completed++
-                    if (result) {
-                        println "[${completed}/${totalConversions}] ✓ ${template.language}/${template.style} → ${format}"
-                    } else {
-                        failed++
-                        println "[${completed}/${totalConversions}] ✗ ${template.language}/${template.style} → ${format}"
-                    }
+        if (parallel) {
+            // One task per template and format, started in the order of the list: the PDFs first, since they
+            // take longest and would otherwise run alone at the end; then format by format, so that the
+            // formats of one template rarely wait for the same DocBook rendering
+            def ordered = formats.toSorted { it == 'pdf' ? 0 : 1 }
+            def pool = Executors.newFixedThreadPool(Runtime.runtime.availableProcessors())
+            try {
+                def tasks = ordered.collectMany { format ->
+                    templates.collect { template -> pool.submit({ convertOne(template, format) } as Runnable) }
                 }
+                tasks.each { it.get() }
+            } finally {
+                pool.shutdownNow()
             }
+        } else {
+            templates.each { template -> formats.each { format -> convertOne(template, format) } }
         }
 
         def endTime = System.currentTimeMillis()
@@ -682,8 +690,8 @@ class Converter {
     }
 
     /**
-     * Print all diagnostics collected so far, most severe first. The DocBook intermediate is rendered
-     * once per Pandoc format, so identical records are printed once with their count.
+     * Print all diagnostics collected so far, most severe first. HTML, PDF and DocBook renderings report
+     * the same problem of a template, so identical records are printed once with their count.
      */
     void printDiagnostics() {
         def unique = uniqueDiagnostics()

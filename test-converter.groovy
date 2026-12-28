@@ -194,6 +194,7 @@ try {
     def docxA = converter.convertViaPandoc(enPlain, 'docx', 'build2/test/EN/docx/plain')
     def bytesA = new File(docxA).bytes
     Thread.sleep(1100)  // DOCX dates have a resolution of seconds
+    converter.cleanOutputs([enPlain], ['docx'], 'build2/test')  // render the DocBook file again as well
     def docxB = converter.convertViaPandoc(enPlain, 'docx', 'build2/test/EN/docx/plain')
     assert Arrays.equals(bytesA, new File(docxB).bytes), "two DOCX conversions with the same sourceDateEpoch must be byte-identical"
     println "✓ Test 13 passed\n"
@@ -201,6 +202,7 @@ try {
     println "=== Test 14: EPUB output is reproducible (fixed identifier) ==="
     def epubA = converter.convertViaPandoc(enPlain, 'epub', 'build2/test/EN/epub/plain')
     def epubBytesA = new File(epubA).bytes
+    converter.cleanOutputs([enPlain], ['epub'], 'build2/test')
     def epubB = converter.convertViaPandoc(enPlain, 'epub', 'build2/test/EN/epub/plain')
     assert Arrays.equals(epubBytesA, new File(epubB).bytes), "two EPUB conversions with the same sourceDateEpoch must be byte-identical"
     assert converter.epubIdentifier(enPlain) != converter.epubIdentifier(enHelp), "template variants need distinct EPUB identifiers"
@@ -259,6 +261,24 @@ try {
     def svgMd = new File(converter.convertViaPandoc(svgTemplate, 'markdown', 'build2/test/svg/markdown/with-help')).getText('utf-8')
     assert svgMd.contains('images/logo.svg') && !svgMd.contains('images/logo.png'), "Markdown should keep the SVG"
     println "✓ Test 16 passed\n"
+
+    println "=== Test 17: DocBook is rendered once per template, also when its formats run in parallel ==="
+    def onceTemplate = brokenTemplate + [style: 'once']
+    def onceFormats = ['docbook', 'markdown', 'rst', 'latex', 'docx']
+    def convertOnce = {
+        def seen = converter.diagnostics.size()
+        def pool = java.util.concurrent.Executors.newFixedThreadPool(onceFormats.size())
+        def paths = onceFormats.collect { f -> pool.submit({ converter.convertTemplate(onceTemplate, f, 'build2/test') } as java.util.concurrent.Callable) }*.get()
+        pool.shutdown()
+        assert paths.every { it && new File(it).isFile() }, "every format should be written, got: ${paths}"
+        // every rendering reports the missing include once
+        converter.diagnostics.drop(seen).count { it.message.contains('missing.adoc') }
+    }
+    converter.cleanOutputs([onceTemplate], onceFormats, 'build2/test')
+    assert convertOnce() == 1, "the DocBook file must be rendered once for all formats"
+    converter.cleanOutputs([onceTemplate], onceFormats, 'build2/test')
+    assert convertOnce() == 1, "after cleanOutputs the DocBook file must be rendered again"
+    println "✓ Test 17 passed\n"
 
     println "=== All Tests Passed! ==="
     System.exit(0)
