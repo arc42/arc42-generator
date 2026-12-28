@@ -66,6 +66,7 @@ distribution {
             RU : 'Русский',
             TR : 'Türkçe',
             UKR: 'Українська',
+            VI : 'Tiếng Việt',
             ZH : '简体中文',
             'ZH-TW': '繁體中文',
     ]
