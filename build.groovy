@@ -50,6 +50,7 @@ try {
 def targetPhase = 'all'
 def useParallel = true
 def targetFormat = null
+def targetLanguages = null
 def configPath = 'buildconfig.groovy'
 // Asciidoctor/Pandoc diagnostics at this level or above fail the build: warn, error, fatal or none
 def failureLevel = 'warn'
@@ -60,10 +61,11 @@ def releaseTag = null
 
 // Every argument must be known: a typo must not start a different build than the one asked for
 def PHASES = ['all', 'templates', 'convert', 'distribution']
-def VALUE_OPTIONS = ['--format=', '--config=', '--failure-level=', '--release-tag=']
+def VALUE_OPTIONS = ['--format=', '--languages=', '--config=', '--failure-level=', '--release-tag=']
 def FLAG_OPTIONS = ['--parallel=false', '--parallel=true', '--lint=warn']
 def usage = """Usage: groovy build.groovy [${PHASES.join('|')}] [options]
   --format=<format>          convert and package one format only
+  --languages=<LANG,...>     generate, convert and package these languages only, e.g. AZ,ZH-TW
   --parallel=false           no parallel execution
   --config=<file>            config file (default: buildconfig.groovy)
   --failure-level=<level>    warn (default), error, fatal or none
@@ -102,6 +104,7 @@ def optionValue = { String option ->
 targetPhase = phaseArgs ? phaseArgs[0] : 'all'
 useParallel = !cliArgs.contains('--parallel=false')
 targetFormat = optionValue('--format=')
+targetLanguages = optionValue('--languages=')?.tokenize(',')*.trim()?.findAll()
 configPath = optionValue('--config=') ?: configPath
 failureLevel = optionValue('--failure-level=')?.toLowerCase() ?: failureLevel
 if (!(failureLevel in ['warn', 'error', 'fatal', 'none'])) {
@@ -122,6 +125,9 @@ println "Target phase: ${targetPhase}"
 println "Parallel execution: ${useParallel}"
 if (targetFormat) {
     println "Target format: ${targetFormat}"
+}
+if (targetLanguages) {
+    println "Target languages: ${targetLanguages.join(', ')}"
 }
 println "Failure level: ${failureLevel}"
 println ""
@@ -196,6 +202,25 @@ def discovery = discoveryClass.newInstance(config, projectRoot)
 def converter = converterClass.newInstance(config, projectRoot)
 def packager = packagerClass.newInstance(config, projectRoot)
 
+if (targetLanguages) {
+    def unknownLanguages = targetLanguages - templates.discoverLanguages()
+    if (unknownLanguages) {
+        println "✗ Unknown --languages ${unknownLanguages.join(', ')}"
+        System.exit(2)
+    }
+    templates.onlyLanguages = targetLanguages
+}
+// the generated templates, of the target languages only
+def discoverTargets = {
+    def found = discovery.discoverTemplates()
+    if (!targetLanguages) return found
+    def missing = targetLanguages - found*.language
+    if (missing) {
+        throw new IllegalStateException("no generated templates for ${missing.join(', ')}: run the templates phase for them first")
+    }
+    return found.findAll { it.language in targetLanguages }
+}
+
 if (!failOnLintErrors && templates.hasProperty('failOnLintErrors')) {
     templates.failOnLintErrors = false
     println "⚠ --lint=warn: golden master problems are reported but do not fail the build"
@@ -263,7 +288,7 @@ def discoveredTemplates = []
 if (targetPhase in ['all', 'convert']) {
     println "=== Discovering Templates ==="
     try {
-        discoveredTemplates = discovery.discoverTemplates()
+        discoveredTemplates = discoverTargets()
 
         if (discoveredTemplates.isEmpty()) {
             println "✗ No templates found. Run 'groovy build.groovy templates' first."
@@ -321,7 +346,7 @@ if (targetPhase in ['all', 'distribution']) {
         // Discover templates if not already done
         if (discoveredTemplates.isEmpty()) {
             println "=== Discovering Templates ==="
-            discoveredTemplates = discovery.discoverTemplates()
+            discoveredTemplates = discoverTargets()
         }
 
         def formatsToPackage = targetFormat ? [targetFormat] : (config.formats.keySet() as List)

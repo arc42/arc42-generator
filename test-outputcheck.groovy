@@ -131,9 +131,9 @@ def restore = {
     ['EN', 'DE'].each { copyDir(new File(pristine, "build/${it}"), new File(build, it)) }
     copyDir(new File(pristine, 'dist'), dist)
 }
-def check = { List<String> formats = null ->
+def check = { List<String> formats = null, List<String> languages = null ->
     def checker = checkClass.newInstance(config, fixture)
-    checker.checkAll(formats)
+    checker.checkAll(formats, languages)
     checker
 }
 // the errors of one damaged output: all of the given check, all at the given location
@@ -307,6 +307,21 @@ try {
     restore()
     assert check().problems.isEmpty(), "the restored output passes again"
     println "✓ Test 8 passed\n"
+
+    println "=== Test 9: Languages can be selected, for generation and for the checks ==="
+    new File(build, 'EN/latex/plain').deleteDir()
+    def onlyGerman = check(null, ['DE'])
+    assert onlyGerman.checked.outputs == 26 && onlyGerman.checked.zips == 26 && onlyGerman.problems.isEmpty(),
+        "the missing English output is none of its business: ${onlyGerman.checked} ${onlyGerman.problems.take(3)}"
+    assert check(null, ['FR']).errors.any { it.message.contains('no generated templates for FR') }, "a language that was not generated is an error"
+    restore()
+    def srcGen = new File(fixture, 'build/src_gen')
+    srcGen.deleteDir()
+    def german = gcl.parseClass(new File('lib/Templates.groovy')).newInstance(config, fixture)
+    german.onlyLanguages = ['DE']
+    german.createFromGoldenMaster()
+    assert srcGen.list().findAll { it in ['DE', 'EN'] } == ['DE'], "only DE should be generated: ${srcGen.list()}"
+    println "✓ Test 9 passed\n"
 
     println "=== All Tests Passed! ==="
     System.exit(0)

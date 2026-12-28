@@ -41,6 +41,12 @@ try {
     assert !result.output.contains('Loading Helper Classes'), "nothing must be loaded or built for an unknown format"
     println "✓ Test 3 passed\n"
 
+    println "=== Test 3b: A language the golden master does not have is rejected ==="
+    result = run('templates', '--languages=EN,XX')
+    assert result.exit == 2 && result.output.contains('Unknown --languages XX'), "exit ${result.exit}\n${result.output}"
+    assert !result.output.contains('Removed previous templates'), "nothing must be deleted for an unknown language"
+    println "✓ Test 3b passed\n"
+
     println "=== Test 4: --help prints the phases and options ==="
     result = run('--help')
     assert result.exit == 0, "exit code 0 expected, got ${result.exit}"

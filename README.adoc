@@ -86,6 +86,7 @@ Variables:
 
 ----
 make convert FORMAT=html                       # one format only
+make build LANGUAGES=AZ                        # one language only, several: LANGUAGES=AZ,TR (not for a release)
 make templates OPTS="--lint=warn"              # report Golden Master problems without failing
 make convert OPTS="--failure-level=error"      # fail only on errors, not on warnings (default: warn; also fatal, none)
 make generate OPTS="--parallel=false"          # sequential conversion
