@@ -84,7 +84,7 @@ Main orchestration script that ties everything together. Supports CLI arguments 
 
 #### `lib/Converter.groovy`
 - **AsciidoctorJ Integration**: Direct HTML, PDF and DocBook conversion
-- **PDF**: AsciidoctorJ PDF with `lib/pdf-theme.yml` (default theme plus the fallback fonts full Noto Serif, for Latin letters such as the Azerbaijani Ə that the bundled Noto Serif subset lacks, and Droid Sans Fallback for Chinese, installed in the Docker image under `/usr/share/fonts/noto` and `/usr/share/fonts/droid-nonlatin`); images are embedded, so the PDF ZIP holds a single file
+- **PDF**: AsciidoctorJ PDF with `lib/pdf-theme.yml` (default theme plus the fallback fonts full Noto Serif, for Latin letters such as the Azerbaijani Ə that the bundled Noto Serif subset lacks, and Droid Sans Fallback for Chinese, installed in the Docker image under `/usr/share/fonts/noto` and `/usr/share/fonts/droid-nonlatin`); languages with letters missing from the bundled subset (`FULL_SERIF_LANGUAGES`, AZ) use `lib/pdf-theme-full-serif.yml` with the full Noto Serif as main font, since words that change their font are broken at the line end; images are embedded, so the PDF ZIP holds a single file
 - **SVG fallback**: DOCX and LaTeX get a copy of the DocBook file in which every `fileref="….svg"` points to the PNG of the same name, if that PNG exists (`writeWithRasterImages()`); the copy is deleted after Pandoc, so the docbook download keeps the SVGs. The plain style copies `project.logo` with all files of its base name, so `arc42-logo.svg` comes with its PNG fallback
 - **Pandoc Integration**: Two-step conversion (AsciiDoc → DocBook → target format)
 - **Multi-page formats**: one DocBook and one output file per chapter that the main document includes (`chapterFiles()`); the feature attributes of the style (e.g. `arc42help` for with-help) are set for the per-chapter conversion
@@ -103,7 +103,7 @@ Main orchestration script that ties everything together. Supports CLI arguments 
 **Performance**: Creates 18 ZIPs in ~0.6s
 
 #### `lib/OutputCheck.groovy`
-Checks of the converted output and the ZIPs, run by `check-output.groovy` (`make validate`), for every language, style and format: output present, valid UTF-8, no leftover AsciiDoc (`ifdef::`, `[role="`, `Unresolved directive`, `{revnumber}`), heading counts equal to the DocBook rendering, help blocks as in the golden master (none in plain; with-help larger than plain in every format), images referenced and shipped or embedded, well-formed DocBook/DOCX/EPUB, PDFs with pages and text (`pdfinfo`, `pdftotext`), `manifest.json` complete and every ZIP readable, with the manifest's SHA-256 and the files of its output directory. With `--format=` only that format is checked.
+Checks of the converted output and the ZIPs, run by `check-output.groovy` (`make validate`), for every language, style and format: output present, valid UTF-8, no leftover AsciiDoc (`ifdef::`, `[role="`, `Unresolved directive`, `{revnumber}`), heading counts equal to the DocBook rendering, help blocks as in the golden master (none in plain; with-help larger than plain in every format), images referenced and shipped or embedded, well-formed DocBook/DOCX/EPUB, PDFs with pages and text (`pdfinfo`, `pdftotext`) and without words broken at a line end, `manifest.json` complete and every ZIP readable, with the manifest's SHA-256 and the files of its output directory. With `--format=` only that format is checked.
 
 ### Key Configuration Files
 - **buildconfig.groovy**: Defines template styles, output formats, and paths

@@ -173,7 +173,7 @@ The build fails on problems in the sources, in the conversion and in the output:
 ** the numbers of chapter and section headings agree with the DocBook rendering, in HTML, all Markdown variants, reStructuredText, Textile, LaTeX and DOCX; the multi-page formats have one file per chapter the main document includes;
 ** a style contains as many help blocks as the golden master (plain: none), and the with-help output of every format is larger than the plain one;
 ** every image the template references is referenced by the output and shipped with it, or embedded (DOCX, EPUB, PDF);
-** DocBook and the XML parts of DOCX and EPUB are well-formed; every PDF has pages and extractable text;
+** DocBook and the XML parts of DOCX and EPUB are well-formed; every PDF has pages and extractable text, and no word is broken at the end of a line without a hyphen;
 ** `manifest.json` lists exactly one ZIP per language, style and format, and every ZIP has the size and SHA-256 of the manifest, can be read to its end and holds the files of its output directory.
 +
 In addition all Markdown formats are read with `cmark`, the `images/` directories of the with-help styles must exist, and the includes of the AsciiDoc output must resolve.
