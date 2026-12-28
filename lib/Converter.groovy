@@ -619,8 +619,9 @@ class Converter {
      * @param templates List of template metadata from Discovery
      * @param formats List of format names (defaults to all configured formats)
      * @param parallel Enable parallel execution (default: true)
+     * @param outputBase Base output directory (default: 'build')
      */
-    Map convertAll(List<Map> templates, List<String> formats = null, boolean parallel = true) {
+    Map convertAll(List<Map> templates, List<String> formats = null, boolean parallel = true, String outputBase = 'build') {
         if (!formats) {
             formats = config.formats.keySet() as List
         }
@@ -638,7 +639,7 @@ class Converter {
         def startTime = System.currentTimeMillis()
 
         def convertOne = { Map template, String format ->
-            def result = convertTemplate(template, format)
+            def result = convertTemplate(template, format, outputBase)
             synchronized (this) {
                 completed++
                 if (!result) failed++

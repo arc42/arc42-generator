@@ -9,7 +9,7 @@
  * document fails the build.
  */
 
-def fixture = new File('build/test-config/demo-project')
+def fixture = new File('build2/test-config/demo-project')
 if (fixture.exists()) fixture.deleteDir()
 new File(fixture, 'EN/adoc').mkdirs()
 new File(fixture, 'EN/images').mkdirs()

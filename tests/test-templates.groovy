@@ -7,6 +7,9 @@
 
 // Load buildconfig.groovy
 def config = new ConfigSlurper().parse(new File('buildconfig.groovy').toURI().toURL())
+// own copy of the generated templates: build/ belongs to the real build
+config.goldenMaster.targetPath = 'build2/test-templates/src_gen/'
+new File('build2/test-templates').deleteDir()
 
 // Load Templates class using GroovyClassLoader
 def gcl = new GroovyClassLoader()
@@ -77,8 +80,8 @@ This text should also remain.
 
     // Test 4: Verify output structure
     println "=== Test 4: Verify Output Structure ==="
-    def buildSrcGen = new File('build/src_gen')
-    assert buildSrcGen.exists(), "build/src_gen should exist"
+    def buildSrcGen = new File(config.goldenMaster.targetPath)
+    assert buildSrcGen.exists(), "the generated templates should exist"
 
     languages.each { lang ->
         def langDir = new File(buildSrcGen, lang)

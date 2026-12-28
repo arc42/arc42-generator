@@ -8,7 +8,7 @@
  * reports and how createFromGoldenMaster() reacts to errors and warnings.
  */
 
-def fixture = new File('build/test-lint/demo-project')
+def fixture = new File('build2/test-lint/demo-project')
 
 // A help block as it appears in the golden master (six lines, the tests rely on the line numbers)
 def helpBlock = { String text ->
