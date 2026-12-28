@@ -156,13 +156,6 @@ class Discovery {
     }
 
     /**
-     * Clear the cached templates to force a fresh discovery on next call
-     */
-    void clearCache() {
-        cachedTemplates = null
-    }
-
-    /**
      * Get all unique languages from discovered templates
      *
      * @return List of language codes

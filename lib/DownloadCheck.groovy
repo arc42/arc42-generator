@@ -1,14 +1,13 @@
 #!/usr/bin/env groovy
 
-@Grab('org.codehaus.gpars:gpars:1.2.1')
-
 import groovy.json.JsonSlurper
-import groovyx.gpars.GParsPool
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.security.MessageDigest
 import java.time.Duration
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 
 /**
  * DownloadCheck.groovy - check that every file of a manifest can be downloaded
@@ -43,11 +42,13 @@ class DownloadCheck {
      */
     List<Map> check(List<Map> files, String prefix, boolean checksums) {
         def base = prefix.endsWith('/') ? prefix : prefix + '/'
-        List<Map> results = []
-        GParsPool.withPool(poolSize) {
-            results = files.collectParallel { f -> checkOne(f, base + f.name, checksums) }
+        def pool = Executors.newFixedThreadPool(poolSize)
+        try {
+            def tasks = files.collect { f -> pool.submit({ checkOne(f, base + f.name, checksums) } as Callable) }
+            return tasks*.get().sort { it.name }
+        } finally {
+            pool.shutdownNow()
         }
-        results.sort { it.name }
     }
 
     Map checkOne(Map file, String url, boolean checksums) {
