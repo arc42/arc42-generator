@@ -41,8 +41,11 @@ class Converter {
     static final String PDF_THEME = 'lib/pdf-theme.yml'
     static final List<String> PDF_FALLBACK_FONT_DIRS = ['/usr/share/fonts/noto', '/usr/share/fonts/droid-nonlatin']
 
-    /** Languages written in Cyrillic script (LaTeX output: font encoding T2A) */
-    static final List<String> CYRILLIC_LANGUAGES = ['RU', 'UKR']
+    /**
+     * Font encoding that the LaTeX output of a language loads in addition to T1, so that it can be
+     * compiled with pdfLaTeX: T2A for Cyrillic script, T5 for Vietnamese
+     */
+    static final Map<String, String> LATEX_FONT_ENCODINGS = [RU: 'T2A', UKR: 'T2A', VI: 'T5']
 
     /**
      * Formats that cannot use SVG images: the LaTeX output does not compile with SVGs, and older Word
@@ -270,9 +273,9 @@ class Converter {
             pandocArgs.addAll(['--metadata', "identifier=${epubIdentifier(template)}".toString()])
         }
 
-        // Cyrillic needs the T2A font encoding when the LaTeX file is compiled with pdfLaTeX
-        if (format == 'latex' && language in CYRILLIC_LANGUAGES) {
-            pandocArgs.addAll(['-V', 'fontenc=T1,T2A'])
+        // Cyrillic and Vietnamese need their own font encoding when the LaTeX file is compiled with pdfLaTeX
+        if (format == 'latex' && LATEX_FONT_ENCODINGS[language]) {
+            pandocArgs.addAll(['-V', "fontenc=T1,${LATEX_FONT_ENCODINGS[language]}".toString()])
         }
 
         // Add standalone flag for most formats

@@ -109,12 +109,14 @@ try {
         }
         println "✓ Test 8b passed\n"
 
-        println "=== Test 8c: LaTeX of the Cyrillic languages uses the T2A font encoding ==="
-        ['RU', 'UKR'].each { lang ->
-            def cyrillic = templates.find { it.language == lang && it.style == 'plain' }
-            if (cyrillic) {
-                def tex = new File(converter.convertViaPandoc(cyrillic, 'latex', "build2/test/${lang}/latex/plain")).getText('utf-8')
-                assert tex.contains('\\usepackage[T1,T2A]{fontenc}'), "${lang} LaTeX should load T2A"
+        println "=== Test 8c: LaTeX loads the font encoding of the language: T2A for Cyrillic, T5 for Vietnamese ==="
+        [RU : '\\usepackage[T1,T2A]{fontenc}',
+         UKR: '\\usepackage[T1,T2A]{fontenc}',
+         VI : '\\usepackage[T1,T5]{fontenc}'].each { lang, fontenc ->
+            def template = templates.find { it.language == lang && it.style == 'plain' }
+            if (template) {
+                def tex = new File(converter.convertViaPandoc(template, 'latex', "build2/test/${lang}/latex/plain")).getText('utf-8')
+                assert tex.contains(fontenc), "${lang} LaTeX should load its font encoding: ${fontenc}"
             }
         }
         def enTex = new File(converter.convertViaPandoc(enPlain, 'latex', 'build2/test/EN/latex/plain')).getText('utf-8')
