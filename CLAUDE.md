@@ -90,7 +90,8 @@ Main orchestration script that ties everything together. Supports CLI arguments 
 - **Multi-page formats**: one DocBook and one output file per chapter that the main document includes (`chapterFiles()`); the feature attributes of the style (e.g. `arc42help` for with-help) are set for the per-chapter conversion
 - **Diagnostics**: Asciidoctor log records and Pandoc's stderr are collected in `diagnostics`, printed after `convertAll()` (deduplicated) and evaluated by `build.groovy` against `--failure-level`
 - **Clean outputs**: `cleanOutputs()` deletes the output directories and DocBook intermediates before a conversion
-- **Parallel Execution**: Uses GParsPool for true parallel conversion
+- **DocBook once per template**: `prepareDocBook()` and `prepareDocBookMP()` render the DocBook files (and copy the images next to them) once per template; all Pandoc formats and the docbook download share them. `cleanOutputs()` makes the converter render them again
+- **Parallel Execution**: one task per template and format in a fixed thread pool, PDFs first (they take longest), then format by format
 - **Supported Formats**: html, pdf, asciidoc, docbook, markdown, docx, epub, latex, and more
 
 #### `lib/Packager.groovy`
