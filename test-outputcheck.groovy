@@ -273,6 +273,13 @@ try {
     restore()
     println "✓ Test 6 passed\n"
 
+    println "=== Test 6b: Words broken at the end of a line are found ==="
+    def words = ['hədəfləri', 'məqsəd', 'mümkün', 'in', 'to', 'into', 'Goal', '架构文档'] as Set
+    assert checkClass.brokenWords('Keyfiyyət hədəfl\nərini mümkün\n', ['hədəflərini', 'mümkün'] as Set) == ['hədəfl|ərini']
+    assert checkClass.brokenWords('mümkün\nməqsəd go in\nto Goal\n', words) == [], "whole words at a line end are correct"
+    assert checkClass.brokenWords('架构\n文档', words) == [], "Chinese may be broken anywhere"
+    println "✓ Test 6b passed\n"
+
     println "=== Test 7: Missing output, missing and damaged ZIPs are reported ==="
     new File(build, 'DE/latex/plain').deleteDir()
     expectErrors('output directory missing', 'present', 'build/DE/latex/plain', 'no latex output for DE/plain')
