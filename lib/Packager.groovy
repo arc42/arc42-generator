@@ -1,13 +1,14 @@
 #!/usr/bin/env groovy
 
-@Grab('org.codehaus.gpars:gpars:1.2.1')
-
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import groovyx.gpars.GParsPool
 import groovy.json.JsonGenerator
 import groovy.json.JsonOutput
+import java.security.DigestOutputStream
 import java.security.MessageDigest
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Packager.groovy - ZIP distribution creation
@@ -30,11 +31,20 @@ class Packager {
      */
     Long sourceDateEpoch = null
 
+    /**
+     * Folders of the golden master that hold release output rather than template content: arc42-template
+     * committed its ZIPs to dist/ until the downloads moved to GitHub Releases (arc42-template#248).
+     */
+    static final List<String> RELEASE_OUTPUT_PATHS = ['dist']
+
     /** Tag of the release the ZIPs are built for (e.g. 2026.09.29); written to the manifest only if set. */
     String releaseTag = null
 
     /** Commit of the golden master the ZIPs are built from; written to the manifest only if set. */
     String templateCommit = null
+
+    /** SHA-256 of the ZIPs written by this packager, by absolute path: computed while writing */
+    private final Map<String, String> writtenDigests = new ConcurrentHashMap<>()
 
     Packager(config, projectRoot = new File('.')) {
         this.config = config
@@ -58,7 +68,9 @@ class Packager {
         zipFile.parentFile.mkdirs()
 
         try {
-            new ZipOutputStream(new FileOutputStream(zipFile)).withCloseable { zos ->
+            def digest = MessageDigest.getInstance('SHA-256')
+            def out = new DigestOutputStream(new BufferedOutputStream(new FileOutputStream(zipFile)), digest)
+            new ZipOutputStream(out).withCloseable { zos ->
                 // sorted entries and a fixed timestamp make the ZIP reproducible
                 def files = []
                 sourceDir.eachFileRecurse { file -> if (file.isFile()) files << file }
@@ -66,13 +78,15 @@ class Packager {
                     def relativePath = file.absolutePath - sourceDir.absolutePath - File.separator
                     def entry = new ZipEntry(relativePath.replace(File.separator, '/'))
                     if (sourceDateEpoch != null) {
-                        entry.time = sourceDateEpoch * 1000L
+                        // a ZIP entry holds a local time without zone: always UTC, not the zone of this machine
+                        entry.timeLocal = LocalDateTime.ofEpochSecond(sourceDateEpoch, 0, ZoneOffset.UTC)
                     }
                     zos.putNextEntry(entry)
                     file.withInputStream { zos << it }
                     zos.closeEntry()
                 }
             }
+            writtenDigests[zipFile.absolutePath] = digest.digest().encodeHex().toString()
             return true
         } catch (Exception e) {
             zipFile.delete()
@@ -181,10 +195,7 @@ class Packager {
         }
 
         if (parallel) {
-            // Use GPars for parallel execution
-            GParsPool.withPool(Runtime.runtime.availableProcessors()) {
-                combinations.eachParallel(packageOne)
-            }
+            combinations.parallelStream().forEach(packageOne)
         } else {
             combinations.each(packageOne)
         }
@@ -221,12 +232,6 @@ class Packager {
      * release would rewrite all ZIPs again. First-parent history: the merge commit on main counts,
      * not a commit of the merged branch.
      */
-    /**
-     * Folders of the golden master that hold release output rather than template content: arc42-template
-     * committed its ZIPs to dist/ until the downloads moved to GitHub Releases (arc42-template#248).
-     */
-    static final List<String> RELEASE_OUTPUT_PATHS = ['dist']
-
     Map lastTemplateCommit() {
         def goldenMasterDir = new File(projectRoot, config.goldenMaster.sourcePath.toString()).canonicalFile
         def distDir = new File(projectRoot, config.distribution.targetPath.toString()).canonicalFile
@@ -277,7 +282,7 @@ class Packager {
         }
         def files = packaged.sort { it.zip.name }.collect { p ->
             [name: p.zip.name, language: p.template.language, style: styleShort(p.template.style),
-             format: p.format, size: p.zip.length(), sha256: sha256(p.zip)]
+             format: p.format, size: p.zip.length(), sha256: writtenDigests[p.zip.absolutePath] ?: sha256(p.zip)]
         }
 
         def manifest = [project: config.project.name.toString()]
@@ -360,20 +365,5 @@ class Packager {
             while ((n = stream.read(buffer)) > 0) digest.update(buffer, 0, n)
         }
         digest.digest().encodeHex().toString()
-    }
-
-    /**
-     * Clean distribution directory
-     */
-    void cleanDistributions() {
-        def distDir = new File(projectRoot, config.distribution.targetPath)
-        if (distDir.exists()) {
-            distDir.listFiles()?.each { file ->
-                if (file.name.endsWith('.zip')) {
-                    file.delete()
-                }
-            }
-            println "✓ Cleaned distribution directory"
-        }
     }
 }

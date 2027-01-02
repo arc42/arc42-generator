@@ -50,7 +50,7 @@ try {
 
     println "=== Test 3: Convert Single Template to DocBook ==="
     println "Converting EN:plain to DocBook..."
-    def docbookResult = converter.convertToDocBook(enPlain, 'build2/test/EN/docbook/plain', false)
+    def docbookResult = converter.convertToDocBook(enPlain, 'build2/test/EN/docbook/plain')
     assert docbookResult != null, "DocBook conversion should succeed"
     assert new File(docbookResult).exists(), "DocBook file should exist"
     println "✓ DocBook file created: ${docbookResult}"

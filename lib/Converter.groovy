@@ -29,7 +29,9 @@ class Converter {
 
     def config
     def projectRoot
-    def asciidoctor
+
+    /** Started on first use: JRuby takes seconds, and the templates and distribution phases do not need it */
+    @Lazy volatile Asciidoctor asciidoctor = createAsciidoctor()
 
     /** Asciidoctor and Pandoc diagnostics (missing includes, missing images, ...) collected across all conversions */
     final List<LogRecord> diagnostics = Collections.synchronizedList([])
@@ -76,9 +78,13 @@ class Converter {
     Converter(config, projectRoot = new File('.')) {
         this.config = config
         this.projectRoot = projectRoot
-        this.asciidoctor = Asciidoctor.Factory.create()
+    }
+
+    private Asciidoctor createAsciidoctor() {
+        def created = Asciidoctor.Factory.create()
         // Asciidoctor reports content problems only through its logger; collect them so that the build can fail on them
-        this.asciidoctor.registerLogHandler({ LogRecord record -> diagnostics << record } as LogHandler)
+        created.registerLogHandler({ LogRecord record -> diagnostics << record } as LogHandler)
+        return created
     }
 
     /** Base name of the main document and of all generated files, e.g. 'arc42-template' */
@@ -196,14 +202,10 @@ class Converter {
 
     /**
      * Convert AsciiDoc to DocBook XML using AsciidoctorJ
-     *
-     * @param multiPage If true, creates multi-page structure (for markdownMP, etc.)
      */
-    String convertToDocBook(Map template, String outputDir, boolean multiPage = false) {
-        def language = template.language
+    String convertToDocBook(Map template, String outputDir) {
         def mainFile = new File(template.mainFile).canonicalFile
-        def outputSubDir = multiPage ? "${outputDir}MP" : outputDir
-        def outputFileDir = new File(projectRoot, outputSubDir).canonicalFile
+        def outputFileDir = new File(projectRoot, outputDir).canonicalFile
         outputFileDir.mkdirs()
         def outputFile = new File(outputFileDir, projectName + '.xml')
 
@@ -248,7 +250,7 @@ class Converter {
     String prepareDocBook(Map template, String docbookRelDir) {
         renderOnce(docbookRelDir) {
             copyImages(template, docbookRelDir)
-            convertToDocBook(template, docbookRelDir, false)
+            convertToDocBook(template, docbookRelDir)
         }
         return new File(new File(projectRoot, docbookRelDir).canonicalFile, projectName + '.xml').absolutePath
     }
@@ -311,8 +313,7 @@ class Converter {
         }
 
         // Add standalone flag for most formats
-        if (format in ['latex', 'rst', 'markdown', 'markdownMP', 'markdownStrict',
-                       'markdownMPStrict', 'gitHubMarkdown', 'gitHubMarkdownMP']) {
+        if (format in ['latex', 'rst', 'markdown', 'markdownStrict', 'gitHubMarkdown']) {
             pandocArgs.add(1, '-s')  // Insert after 'pandoc'
         }
 
@@ -328,16 +329,6 @@ class Converter {
         if (format == 'latex') {
             def content = outputFile.getText('utf-8')
             outputFile.write(content.replaceAll("\u2009", " "), 'utf-8')
-        }
-        
-        // Ensure UTF-8 charset is properly set in HTML output
-        if (format == 'html') {
-            def content = outputFile.getText('utf-8')
-            // Add UTF-8 charset meta tag if not present
-            if (!content.contains('charset')) {
-                content = content.replaceFirst('<head>', '<head>\n<meta charset="UTF-8">')
-                outputFile.write(content, 'utf-8')
-            }
         }
 
         return outputFile.absolutePath
@@ -612,7 +603,6 @@ class Converter {
      */
     Map getPandocConfig(String format) {
         def configs = [
-            'html': [pandocFormat: 'html5', extension: 'html', args: ['-M', 'charset=utf-8']],
             'markdown': [pandocFormat: 'markdown', extension: 'md', args: []],
             'markdownMP': [pandocFormat: 'markdown', extension: 'md', args: []],
             'markdownStrict': [pandocFormat: 'markdown_strict', extension: 'md', args: []],

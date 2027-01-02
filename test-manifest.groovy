@@ -129,6 +129,14 @@ try {
     println "=== Test 5: the manifest is reproducible ==="
     def second = packageAll(false, [releaseTag: '2026.09.29', templateCommit: 'abc123'])
     assert first == second, "parallel and sequential runs should give a byte-identical manifest"
+    def zone = TimeZone.default
+    try {
+        TimeZone.default = TimeZone.getTimeZone('Asia/Tokyo')
+        assert packageAll(true, [releaseTag: '2026.09.29', templateCommit: 'abc123']) == first,
+            "the ZIPs must not depend on the time zone of the machine"
+    } finally {
+        TimeZone.default = zone
+    }
     println "✓ Test 5 passed\n"
 
     println "=== Test 6: tag and commit are left out when unknown ==="
