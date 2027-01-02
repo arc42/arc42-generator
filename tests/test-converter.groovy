@@ -4,16 +4,21 @@
  * Test script for Converter.groovy
  * Tests format conversion with AsciidoctorJ and Pandoc
  *
- * Uses 'build2/test/' as output dir to avoid the root-owned 'build/' directory.
+ * Output: build2/test/, so that the real build in build/ stays untouched.
  */
 
 // Load buildconfig.groovy
 def config = new ConfigSlurper().parse(new File('buildconfig.groovy').toURI().toURL())
+// own copy of the generated templates: build/ belongs to the real build
+config.goldenMaster.targetPath = 'build2/test-converter/src_gen/'
+new File('build2/test-converter').deleteDir()
 
 // Load classes
 def gcl = new GroovyClassLoader()
 def discoveryClass = gcl.parseClass(new File('lib/Discovery.groovy'))
 def converterClass = gcl.parseClass(new File('lib/Converter.groovy'))
+
+gcl.parseClass(new File('lib/Templates.groovy')).newInstance(config).createFromGoldenMaster()
 
 // Create instances
 def discovery = discoveryClass.newInstance(config)
@@ -131,7 +136,7 @@ try {
     println "Converting EN:plain to all formats (sequential)..."
     def enTemplate = [enPlain]
     def testFormats = ['html', 'asciidoc', 'docbook']
-    converter.convertAll(enTemplate, testFormats, false)
+    converter.convertAll(enTemplate, testFormats, false, 'build2/test')
     println "✓ Test 7 passed\n"
 
     println "=== Test 9: Multi-page with-help output keeps the help text ==="

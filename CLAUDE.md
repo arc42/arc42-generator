@@ -22,7 +22,7 @@ make templates | convert | distribution   # single phases
 make validate                 # output checks, all fatal: content of every format and the ZIPs (check-output.groovy), cmark, with-help images, AsciiDoc includes
 make manifest-save            # keep build/dist/manifest.json as baseline-manifest.json (BASE=<file>)
 make manifest-diff            # ZIPs of this build that differ (name, SHA-256) from the saved manifest; fails if any differ
-make test                     # groovy run-all-tests.groovy
+make test                     # groovy tests/run-all.groovy
 make test-lint                # one test script (templates, discovery, converter, config, lint, manifest, downloads, cli, outputcheck)
 make template-checkout        # submodule at the recorded commit (git submodule update --init, in the container)
 make template-update          # submodule to the newest main
@@ -102,8 +102,6 @@ Main orchestration script that ties everything together. Supports CLI arguments 
 - **Output**: `build/dist/*.zip` and `manifest.json`, published as GitHub Release by `make release`
 - **Manifest**: `writeManifest()` writes `manifest.json` next to the ZIPs: project, release tag (if `--release-tag` is given), golden master commit and date, languages (code, name from `distribution.languageNames`, version and date from `version.properties`, plus `isoDate` (`YYYY-MM`) from `revdate-iso` if present), styles, formats (id, `label` from the formats map) and every ZIP of the run with language, style, format, size and `sha256`. Sorted and derived from `SOURCE_DATE_EPOCH`, so it is reproducible. It is the input for GitHub Releases and the download page (decision: ADR 0012 in arc42/meta.arc42.org)
 
-**Performance**: Creates 18 ZIPs in ~0.6s
-
 #### `lib/OutputCheck.groovy`
 Checks of the converted output and the ZIPs, run by `check-output.groovy` (`make validate`), for every language, style and format: output present, valid UTF-8, no leftover AsciiDoc (`ifdef::`, `[role="`, `Unresolved directive`, `{revnumber}`), heading counts equal to the DocBook rendering, help blocks as in the golden master (none in plain; with-help larger than plain in every format), images referenced and shipped or embedded, well-formed DocBook/DOCX/EPUB, PDFs with pages and text (`pdfinfo`, `pdftotext`) and without words broken at a line end, `manifest.json` complete and every ZIP readable, with the manifest's SHA-256 and the files of its output directory. With `--format=` only that format is checked.
 
@@ -144,7 +142,7 @@ Only `make` and Docker with Compose v2. The Docker image contains Java 21, Groov
 
 ### Automated Test Suite
 ```bash
-make test               # all test scripts (groovy run-all-tests.groovy in the container)
+make test               # all test scripts (groovy tests/run-all.groovy in the container)
 make test-templates     # template generation
 make test-discovery     # template discovery
 make test-converter     # format conversion, multi-page help text, clean outputs, diagnostics, reproducible DOCX/EPUB/PDF, Chinese and Azerbaijani PDF fonts
@@ -155,6 +153,8 @@ make test-downloads     # download check: missing files, redirects, checksums (l
 make test-cli           # build.groovy rejects unknown phases, options and formats
 make test-outputcheck   # output checks (make validate): a small full build passes, damaged output is reported
 ```
+
+The test scripts are `tests/test-<name>.groovy`, run from the repository root; `make test` finds them by name, so a new one needs no registration. Each creates its own input and writes to `build2/` only.
 
 The test suite validates:
 - Language auto-discovery

@@ -7,10 +7,15 @@
 
 // Load buildconfig.groovy
 def config = new ConfigSlurper().parse(new File('buildconfig.groovy').toURI().toURL())
+// own copy of the generated templates: build/ belongs to the real build
+config.goldenMaster.targetPath = 'build2/test-discovery/src_gen/'
+new File('build2/test-discovery').deleteDir()
 
 // Load Discovery class
 def gcl = new GroovyClassLoader()
 def discoveryClass = gcl.parseClass(new File('lib/Discovery.groovy'))
+
+gcl.parseClass(new File('lib/Templates.groovy')).newInstance(config).createFromGoldenMaster()
 
 // Create Discovery instance
 def discovery = discoveryClass.newInstance(config)

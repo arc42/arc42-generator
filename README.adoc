@@ -188,7 +188,7 @@ The Docker image is optimized for size and build speed:
 * **Cached dependencies**: Groovy Grape cache pre-populated during image build
 * **Minimal runtime**: Alpine Linux 3.25 with only essential tools
 * **Pinned converter**: Pandoc 3.7.0.2 from the official GitHub release (static binary, SHA-256 verified)
-* **Image size**: not re-measured since the pandoc change (the static pandoc binary is about 160 MB on amd64)
+* **Image size**: about 525 MB (arm64); the static pandoc binary alone is about 160 MB on amd64
 
 The container includes:
 
@@ -199,7 +199,7 @@ The container includes:
 * poppler-utils (`pdfinfo`, `pdftotext`: the output check of the PDFs)
 * GNU make and git
 * AsciidoctorJ 2.5.10 (AsciiDoc processor, bundles Asciidoctor 2.0.20) and AsciidoctorJ PDF 2.3.27
-* Droid Sans Fallback (fallback font of the PDF output for Chinese)
+* Fallback fonts of the PDF output: the full Noto Serif (letters missing from the bundled subset, such as the Azerbaijani ə) and Droid Sans Fallback (Chinese)
 
 
 [[generator-requirements]]

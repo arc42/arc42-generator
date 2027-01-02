@@ -27,8 +27,6 @@ Thumbs.db
 # Test files
 test*/
 *_test.groovy
-run-all-tests.groovy
-test-*.groovy
 
 # Backup files
 *.backup*

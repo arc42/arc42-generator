@@ -110,7 +110,7 @@ FIX_OWNER = @$(MAKE) --no-print-directory fix-owner
 FORMATS_WITH_IMAGES := markdown asciidoc textile rst html
 MARKDOWN_FORMATS := markdown markdownStrict gitHubMarkdown markdownMP markdownMPStrict gitHubMarkdownMP
 CHECK_OPTS ?=
-TEST_SCRIPTS := $(patsubst test-%.groovy,%,$(wildcard test-*.groovy))
+TEST_SCRIPTS := $(patsubst tests/test-%.groovy,%,$(wildcard tests/test-*.groovy))
 
 .PHONY: help image image-fresh versions shell \
         build generate templates convert distribution validate manifest-save manifest-diff \
@@ -206,13 +206,13 @@ manifest-diff: ## Compare the ZIPs of this build (name, SHA-256) with those of B
 ##@ Tests
 
 test: ## Run all test scripts
-	$(RUN) groovy run-all-tests.groovy
+	$(RUN) groovy tests/run-all.groovy
 	$(FIX_OWNER)
 
 # not .PHONY: make ignores pattern rules for phony targets
 test-%: ## Run one test script, e.g. make test-lint (list: make help)
-	@[ -f test-$*.groovy ] || { echo "No test script test-$*.groovy. Available: $(TEST_SCRIPTS)" >&2; exit 2; }
-	$(RUN) groovy test-$*.groovy
+	@[ -f tests/test-$*.groovy ] || { echo "No test script tests/test-$*.groovy. Available: $(TEST_SCRIPTS)" >&2; exit 2; }
+	$(RUN) groovy tests/test-$*.groovy
 	$(FIX_OWNER)
 
 check: test ## Alias of test
