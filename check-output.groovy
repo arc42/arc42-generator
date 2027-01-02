@@ -7,19 +7,20 @@
  * Run through make: make validate
  *
  * Usage:
- *   groovy check-output.groovy [--config=path] [--format=<format>]
+ *   groovy check-output.groovy [--config=path] [--format=<format>] [--languages=<LANG,...>]
  *
  * Exits with 1 if a check fails, with 2 on a wrong call.
  */
 
 def cliArgs = args as List
-def unknown = cliArgs.findAll { !it.startsWith('--config=') && !it.startsWith('--format=') }
+def unknown = cliArgs.findAll { arg -> !['--config=', '--format=', '--languages='].any { arg.startsWith(it) } }
 if (unknown) {
-    System.err.println "Unknown argument ${unknown.join(', ')}\nUsage: groovy check-output.groovy [--config=path] [--format=<format>]"
+    System.err.println "Unknown argument ${unknown.join(', ')}\nUsage: groovy check-output.groovy [--config=path] [--format=<format>] [--languages=<LANG,...>]"
     System.exit(2)
 }
 def configPath = cliArgs.find { it.startsWith('--config=') }?.substring('--config='.length()) ?: 'buildconfig.groovy'
 def format = cliArgs.find { it.startsWith('--format=') }?.substring('--format='.length())
+def languages = cliArgs.find { it.startsWith('--languages=') }?.substring('--languages='.length())?.tokenize(',')*.trim()?.findAll()
 
 def configFile = new File(configPath).absoluteFile
 def config = new ConfigSlurper().parse(configFile.toURI().toURL())
@@ -31,7 +32,7 @@ if (format && !(format in config.formats.keySet())) {
 println "==> Content of the output and the distribution ZIPs (fails the build)"
 def start = System.currentTimeMillis()
 def check = new GroovyClassLoader().parseClass(new File('lib/OutputCheck.groovy')).newInstance(config, configFile.parentFile)
-check.checkAll(format ? [format] : null)
+check.checkAll(format ? [format] : null, languages ?: null)
 
 check.problems.sort { a, b -> (a.severity <=> b.severity) ?: (a.check <=> b.check) ?: (a.location <=> b.location) }.each { problem ->
     println "  ${problem.severity == 'error' ? '✗' : '⚠'} [${problem.check}] ${problem.location}: ${problem.message}"

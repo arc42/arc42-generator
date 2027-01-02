@@ -86,15 +86,20 @@ class OutputCheck {
      * Run all checks.
      *
      * @param onlyFormats check these formats only (a build with --format=...); null: all formats of the config
+     * @param onlyLanguages check these languages only (a build with --languages=...); null: all generated languages
      * @return the problems found (also in the problems property)
      */
-    List<Map> checkAll(List<String> onlyFormats = null) {
+    List<Map> checkAll(List<String> onlyFormats = null, List<String> onlyLanguages = null) {
         def formats = (config.formats.keySet() as List<String>).findAll { !onlyFormats || it in onlyFormats }
         def styles = config.goldenMaster.templateStyles.keySet() as List<String>
         def languages = builtLanguages()
         if (!languages) {
             error('present', relative(sourceRoot()), 'no generated templates: nothing to check (run the templates and convert phases first)')
             return problems
+        }
+        if (onlyLanguages) {
+            (onlyLanguages - languages).each { error('present', relative(new File(sourceRoot(), it)), "no generated templates for ${it}") }
+            languages = languages.findAll { it in onlyLanguages }
         }
 
         languages.each { language ->
@@ -116,7 +121,7 @@ class OutputCheck {
             checkFeatures(language, styles, formats, styleData)
         }
 
-        checkZips(languages, styles, formats)
+        checkZips(languages, styles, formats, onlyLanguages != null)
         return problems
     }
 
@@ -510,7 +515,7 @@ class OutputCheck {
     // Distribution ZIPs and manifest
     // ========================================================================
 
-    private void checkZips(List<String> languages, List<String> styles, List<String> formats) {
+    private void checkZips(List<String> languages, List<String> styles, List<String> formats, boolean someLanguages) {
         def distDir = new File(projectRoot, config.distribution.targetPath.toString())
         def manifestFile = new File(distDir, 'manifest.json')
         if (!manifestFile.isFile()) {
@@ -518,8 +523,8 @@ class OutputCheck {
             return
         }
         def manifest = new groovy.json.JsonSlurper().parse(manifestFile, 'utf-8')
-        // a check of some formats only (--format=...) looks at the ZIPs of these formats only
-        def listed = manifest.files.findAll { it.format in formats }.collectEntries { [(it.name): it] }
+        // a check of some formats or languages only looks at the ZIPs of these formats and languages only
+        def listed = manifest.files.findAll { it.format in formats && (!someLanguages || it.language in languages) }.collectEntries { [(it.name): it] }
 
         def expected = [:]   // ZIP name -> output directory
         languages.each { language ->
@@ -578,8 +583,11 @@ class OutputCheck {
             }
         }
         def inManifest = manifest.files*.name as Set
-        distDir.listFiles()?.findAll { it.name.endsWith('.zip') && !(it.name in inManifest) }?.sort { it.name }?.each {
-            warning('zips', relative(it), 'not in the manifest: a ZIP of an earlier build (it is not released)')
+        // one warning for all of them: after a build of one format or language there are hundreds
+        def leftover = distDir.list().findAll { it.endsWith('.zip') && !(it in inManifest) }.sort()
+        if (leftover) {
+            warning('zips', relative(distDir), "${leftover.size()} ZIP(s) of an earlier build, not in the manifest and not released: " +
+                leftover.take(3).join(', ') + (leftover.size() > 3 ? ', …' : ''))
         }
     }
 

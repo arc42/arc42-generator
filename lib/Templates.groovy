@@ -33,6 +33,9 @@ class Templates {
     /** Abort createFromGoldenMaster() when validateGoldenMaster() reports errors (false: only report them) */
     boolean failOnLintErrors = true
 
+    /** Validate and generate these languages only (--languages=...); null: all languages of the golden master */
+    List<String> onlyLanguages = null
+
     Templates(config, projectRoot = new File('.')) {
         this.config = config
         this.projectRoot = projectRoot
@@ -644,6 +647,10 @@ class Templates {
 
         // Auto-discover languages
         def languages = discoverLanguages()
+        if (onlyLanguages) {
+            languages = languages.findAll { it in onlyLanguages }
+            println "  Only: ${languages.join(', ')}"
+        }
 
         // Lint the golden master before generating anything from it
         lintGoldenMaster(languages)

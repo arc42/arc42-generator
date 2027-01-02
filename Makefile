@@ -13,6 +13,7 @@
 #   make build UPDATE_TEMPLATE=1                 the same with the newest arc42-template main
 #   make test                                    all test scripts; make test-lint etc. for one
 #   make convert FORMAT=html                     one format only
+#   make build LANGUAGES=AZ                      one language only (several: LANGUAGES=AZ,TR)
 #   make templates OPTS="--lint=warn"            options for build.groovy
 #   make generate TEMPLATE=../req42-framework    another template repository (its own buildconfig.groovy)
 #   make release                                 build and publish the ZIPs as GitHub Release of arc42-template
@@ -26,6 +27,7 @@ SERVICE ?= arc42-builder
 OPTS ?=
 DOCKER_RUN_OPTS ?=
 FORMAT ?=
+LANGUAGES ?=
 TEMPLATE ?=
 UPDATE_TEMPLATE ?=
 # release (host only, needs the GitHub CLI gh): tag, repository, pre-release, tag of the tools release
@@ -57,6 +59,12 @@ BUILD_OPTS := $(OPTS)
 ifneq ($(FORMAT),)
 BUILD_OPTS += --format=$(FORMAT)
 endif
+# LANGUAGES=AZ,TR or LANGUAGES="AZ TR"
+comma := ,
+empty :=
+space := $(empty) $(empty)
+LANGUAGE_OPT := $(if $(strip $(LANGUAGES)),--languages=$(subst $(space),$(comma),$(strip $(subst $(comma),$(space),$(LANGUAGES)))))
+BUILD_OPTS += $(LANGUAGE_OPT)
 
 # another template repository: mounted at /project, built from its own buildconfig.groovy
 ifneq ($(TEMPLATE),)
@@ -124,6 +132,7 @@ help: ## Show this help
 	@echo "Variables:"
 	@echo '  OPTS="..."         options for build.groovy, e.g. --lint=warn, --failure-level=error|fatal|none, --parallel=false'
 	@echo "  FORMAT=html        convert one format only (templates, convert, generate, build)"
+	@echo "  LANGUAGES=AZ,TR    these languages only (templates, convert, distribution, generate, validate, build)"
 	@echo "  TEMPLATE=path      another template repository with its own buildconfig.groovy (not for build, release)"
 	@echo "  UPDATE_TEMPLATE=1  build: use the newest arc42-template main instead of the recorded commit"
 	@echo "  SOURCE_DATE_EPOCH  fixed timestamp for DOCX/EPUB/ZIP entries (default: last golden master commit outside dist/)"
@@ -184,7 +193,7 @@ distribution: ## Phase 4: create the distribution ZIPs
 
 validate: ## Check the output (fails the build): content of every format and the ZIPs, Markdown with cmark, images, AsciiDoc includes
 	$(RUN) make --no-print-directory _validate-markdown _validate-images _validate-asciidoc _validate-content BUILD_DIR=$(BUILD_DIR) \
-	  CHECK_OPTS="$(strip $(if $(TEMPLATE),--config=/project/buildconfig.groovy) $(if $(FORMAT),--format=$(FORMAT)))"
+	  CHECK_OPTS="$(strip $(if $(TEMPLATE),--config=/project/buildconfig.groovy) $(if $(FORMAT),--format=$(FORMAT)) $(LANGUAGE_OPT))"
 
 manifest-save: ## Keep build/dist/manifest.json as BASE, to compare a later build with it (make manifest-diff)
 	@[ -f $(DIST_DIR)/manifest.json ] || { echo "✗ No $(DIST_DIR)/manifest.json: run make build first" >&2; exit 1; }
@@ -240,6 +249,9 @@ pin: host-only ## Record the checked-out arc42-template commit in this repositor
 release: host-only _gh-check ## Build and publish the ZIPs and manifest.json as GitHub Release TAG on arc42-template (uses your gh)
 ifneq ($(TEMPLATE),)
 	$(error release is for arc42 only)
+endif
+ifneq ($(strip $(FORMAT)$(LANGUAGES)),)
+	$(error a release contains all languages and formats: run it without FORMAT and LANGUAGES)
 endif
 	@if gh release view "$(TAG)" -R $(REPO) >/dev/null 2>&1 || gh api "repos/$(REPO)/git/ref/tags/$(TAG)" >/dev/null 2>&1; then \
 	  echo "✗ Tag or release $(TAG) exists on $(REPO). A second release on the same day: make release TAG=$(TAG).2" >&2; \
