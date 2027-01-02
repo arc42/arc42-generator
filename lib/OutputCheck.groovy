@@ -1,6 +1,7 @@
 #!/usr/bin/env groovy
 
 import java.security.MessageDigest
+import java.text.Normalizer
 import java.util.regex.Pattern
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
@@ -24,7 +25,8 @@ import org.xml.sax.helpers.DefaultHandler
  * - images:    every image the template references is referenced by the output and shipped with it
  *              (or embedded, for DOCX, EPUB and PDF)
  * - xml:       DocBook and the XML parts of DOCX and EPUB are well-formed
- * - pdf:       every PDF has pages and extractable text (pdfinfo and pdftotext of poppler-utils)
+ * - pdf:       every PDF has pages and extractable text (pdfinfo and pdftotext of poppler-utils), and no
+ *              word is broken at the end of a line without a hyphen
  * - zips:      manifest.json lists exactly one ZIP per language, style and format; every ZIP has the size
  *              and SHA-256 of the manifest, can be read to the end and holds the files of its output directory
  *
@@ -141,7 +143,7 @@ class OutputCheck {
             return data
         }
         if (format == 'pdf') {
-            mainFiles(dir, 'pdf').each { checkPdf(it, images, data) }
+            mainFiles(dir, 'pdf').each { checkPdf(it, images, data, sourceWords(language, style)) }
             return data
         }
         if (format in CONTAINER_FORMATS) {
@@ -307,7 +309,7 @@ class OutputCheck {
     }
 
     /** A PDF has pages and text; the images of the template are embedded */
-    private void checkPdf(File file, Map<String, Set<String>> images, Map data) {
+    private void checkPdf(File file, Map<String, Set<String>> images, Map data, Set<String> words) {
         def location = relative(file)
         checked.pdfs++
         def bytes = file.bytes
@@ -338,6 +340,41 @@ class OutputCheck {
         if (extracted.contains('�')) {
             error('pdf', location, 'the text contains replacement characters (�): characters without a glyph in the fonts')
         }
+        def broken = brokenWords(extracted, words)
+        if (broken) {
+            error('pdf', location, "${broken.size()} word(s) broken at the end of a line without a hyphen: ${broken.take(5).join(', ')}" +
+                ' (letters missing from the main font? see Converter.FULL_SERIF_LANGUAGES)')
+        }
+    }
+
+    /** All words (sequences of letters) of the generated AsciiDoc files of a template */
+    private Set<String> sourceWords(String language, String style) {
+        def words = new HashSet<String>()
+        new File(sourceRoot(), "${language}/asciidoc/${style}").eachFileRecurse { file ->
+            if (file.isFile() && file.name.endsWith('.adoc')) words.addAll(wordsOf(file.getText('utf-8')))
+        }
+        return words
+    }
+
+    private static List<String> wordsOf(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFC).findAll(/[\p{L}\p{M}]+/)
+    }
+
+    /**
+     * Words that are broken at the end of a line: the last letters of a line and the first ones of the next
+     * line make up a word of the source together, but at least one of the halves is no word of its own.
+     * pdftotext joins words that are broken with a hyphen. Chinese may be broken between any two characters.
+     */
+    static List<String> brokenWords(String pdfText, Set<String> words) {
+        def broken = []
+        def matcher = Normalizer.normalize(pdfText, Normalizer.Form.NFC) =~ /(?<![\p{L}\p{M}])([\p{L}\p{M}&&[^\p{IsHan}]]+)\r?\n(?=([\p{L}\p{M}&&[^\p{IsHan}]]+))/
+        while (matcher.find()) {
+            def (first, second) = [matcher.group(1), matcher.group(2)]
+            if ((first + second) in words && !(first in words && second in words)) {
+                broken << "${first}|${second}".toString()
+            }
+        }
+        return broken
     }
 
     // ========================================================================

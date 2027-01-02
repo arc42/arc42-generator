@@ -1,0 +1,11 @@
+# Theme of the PDF output for languages with letters that are missing from the Noto Serif subset bundled
+# with asciidoctor-pdf, such as the Azerbaijani ə (Converter.FULL_SERIF_LANGUAGES). With pdf-theme.yml such
+# a letter comes from the fallback font. Every font change splits a word into fragments, of which the line
+# wrapping moves at most one to the next line: words with several of these letters are broken at the end of
+# a line, without a hyphen. Here the full Noto Serif is the main font, so that no word changes its font.
+# The bundled subset stays as fallback for symbols that the full font lacks.
+extends: ./pdf-theme.yml
+base:
+  font_family: NotoSerifFull
+font:
+  fallbacks: [Noto Serif, DroidSansFallback]

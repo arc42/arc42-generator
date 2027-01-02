@@ -41,6 +41,12 @@ class Converter {
 
     /** PDF theme (relative to the generator directory) and the directories of its fallback fonts (full Noto Serif, Chinese), installed in the Docker image */
     static final String PDF_THEME = 'lib/pdf-theme.yml'
+    /**
+     * Languages with letters that the bundled Noto Serif subset lacks (the Azerbaijani ə): the full Noto Serif
+     * is their main font, since a word that changes its font may be broken at the end of a line
+     */
+    static final List<String> FULL_SERIF_LANGUAGES = ['AZ']
+    static final String PDF_THEME_FULL_SERIF = 'lib/pdf-theme-full-serif.yml'
     static final List<String> PDF_FALLBACK_FONT_DIRS = ['/usr/share/fonts/noto', '/usr/share/fonts/droid-nonlatin']
 
     /**
@@ -177,7 +183,7 @@ class Converter {
         attributes.put('backend', 'pdf')
         // images are read from the template's own images directory instead of a copy next to the output
         if (template.imagesDir) attributes.put('imagesdir', new File(template.imagesDir).canonicalPath)
-        attributes.put('pdf-theme', new File(PDF_THEME).canonicalPath)
+        attributes.put('pdf-theme', new File(template.language in FULL_SERIF_LANGUAGES ? PDF_THEME_FULL_SERIF : PDF_THEME).canonicalPath)
         attributes.put('pdf-fontsdir', (['GEM_FONTS_DIR'] + PDF_FALLBACK_FONT_DIRS).join(';'))
 
         def options = Options.builder()
